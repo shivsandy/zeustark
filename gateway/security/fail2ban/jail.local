@@ -1,0 +1,77 @@
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║           ZeusTark - Fail2Ban Jail Configuration             ║
+# ╚═══════════════════════════════════════════════════════════════╝
+
+[DEFAULT]
+# Ban IPs for 24 hours
+bantime = 86400
+# Find failures within the last 1 hour
+findtime = 3600
+# Max 3 failures before ban
+maxretry = 3
+# Ignore Cloudflare IP ranges
+ignoreip = 127.0.0.1/8 ::1 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 104.16.0.0/12 108.162.192.0/18 131.0.72.0/22 141.101.64.0/18 162.158.0.0/15 172.64.0.0/13 173.245.48.0/20 188.114.96.0/20 190.93.240.0/20 197.234.240.0/22 198.41.128.0/17
+
+# Action to take
+banaction = ufw
+action = %(action_)s
+
+[sshd]
+enabled = true
+port = ssh
+filter = sshd
+logpath = /var/log/auth.log
+maxretry = 3
+bantime = 86400
+
+[nginx-http-auth]
+enabled = true
+port = http,https
+filter = nginx-http-auth
+logpath = /var/log/nginx/error.log
+maxretry = 5
+bantime = 3600
+
+[nginx-botsearch]
+enabled = true
+port = http,https
+filter = nginx-botsearch
+logpath = /var/log/nginx/access.log
+maxretry = 10
+bantime = 86400
+
+[nginx-bad-request]
+enabled = true
+port = http,https
+filter = nginx-bad-request
+logpath = /var/log/nginx/access.log
+maxretry = 5
+bantime = 3600
+
+[nginx-noagent]
+enabled = true
+port = http,https
+filter = nginx-noagent
+logpath = /var/log/nginx/access.log
+maxretry = 5
+bantime = 86400
+
+# Custom filter for API abuse
+[zeustark-api-abuse]
+enabled = true
+port = http,https
+logpath = /var/log/nginx/access.log
+maxretry = 20
+findtime = 300
+bantime = 3600
+# Matches 429 responses (rate limited)
+filter = zeustark-api-abuse
+
+# Custom filter for tool generation abuse
+[zeustark-generate-abuse]
+enabled = true
+port = http,https
+logpath = /var/log/nginx/access.log
+maxretry = 5
+findtime = 3600
+bantime = 86400

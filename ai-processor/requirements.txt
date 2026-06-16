@@ -1,0 +1,42 @@
+# FastAPI web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# HTTP client for OpenRouter API
+httpx==0.27.2
+httpx-sse==0.4.0
+
+# Redis for caching and rate limiting
+redis==5.1.1
+
+# Data validation
+pydantic==2.9.2
+pydantic-settings==2.5.2
+
+# Async support
+anyio==4.6.0
+asgiref==3.8.1
+
+# Rate limiting
+slowapi==0.1.9
+
+# JWT authentication
+pyjwt==2.9.0
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.12
+
+# Logging and monitoring
+structlog==24.4.0
+prometheus-client==0.20.0
+
+# Utilities
+python-dotenv==1.0.1
+tenacity==9.0.0
+jinja2==3.1.4
+
+# Testing
+pytest==8.3.3
+pytest-asyncio==0.24.0
+pytest-cov==5.0.0
+httpx==0.27.2

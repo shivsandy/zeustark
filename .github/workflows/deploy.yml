@@ -1,0 +1,177 @@
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║       ZeusTark - GitHub Actions CI/CD Pipeline               ║
+# ╚═══════════════════════════════════════════════════════════════╝
+
+name: ZeusTark CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # Weekly security scan
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ── Security Scan ──
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH"
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: "trivy-results.sarif"
+
+      - name: Run Gitleaks (secret scanning)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ── Lint & Type Check ──
+  lint:
+    name: Lint & Type Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install flake8 black mypy
+          pip install -r ai-processor/requirements.txt
+          pip install -r seo-engine/requirements.txt
+          pip install -r queue-system/requirements.txt
+
+      - name: Lint with flake8
+        run: |
+          flake8 ai-processor/src/ seo-engine/src/ queue-system/src/ --max-line-length=120
+
+      - name: Check formatting with black
+        run: |
+          black --check ai-processor/src/ seo-engine/src/ queue-system/src/
+
+  # ── Test ──
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    needs: [lint]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install pytest pytest-asyncio pytest-cov
+          pip install -r ai-processor/requirements.txt
+          pip install -r seo-engine/requirements.txt
+          pip install -r queue-system/requirements.txt
+
+      - name: Run tests with coverage
+        run: |
+          pytest ai-processor/tests/ seo-engine/tests/ queue-system/tests/ \
+            --cov=ai-processor/src --cov=seo-engine/src --cov=queue-system/src \
+            --cov-report=html --cov-report=term
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: htmlcov/
+
+  # ── Build Docker Images ──
+  build:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: [test]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push AI Processor
+        uses: docker/build-push-action@v5
+        with:
+          context: ./ai-processor
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/ai-processor:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push SEO Engine
+        uses: docker/build-push-action@v5
+        with:
+          context: ./seo-engine
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/seo-engine:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push Queue System
+        uses: docker/build-push-action@v5
+        with:
+          context: ./queue-system
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/queue-system:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ── Deploy (manual trigger or main branch push) ──
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    needs: [build]
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+
+      - name: Deploy with deploy.sh
+        run: |
+          chmod +x deploy.sh
+          ./deploy.sh --update
+        env:
+          DOMAIN: ${{ secrets.DOMAIN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          OPENROUTER_API_KEY_1: ${{ secrets.OPENROUTER_API_KEY_1 }}
+          OPENROUTER_API_KEY_2: ${{ secrets.OPENROUTER_API_KEY_2 }}

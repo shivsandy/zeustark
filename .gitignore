@@ -1,0 +1,62 @@
+# ╔═══════════════════════════════════════════════════════════════╗
+# ║              ZeusTark - .gitignore                            ║
+# ╚═══════════════════════════════════════════════════════════════╝
+
+# ── Environment ──
+.env
+.env.*
+!.env.example
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.venv/
+venv/
+env/
+
+# ── IDE & Editors ──
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ── Logs ──
+logs/
+*.log
+
+# ── Secrets ──
+*.pem
+*.key
+*.cert
+secrets/
+
+# ── Docker ──
+docker-compose.override.yml
+
+# ── Generated Content ──
+seo-engine/generated/
+generated-pages/
+
+# ── AWS & Terraform ──
+.aws/
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# ── Testing & Coverage ──
+.coverage
+htmlcov/
+.pytest_cache/
+test-reports/
+
+# ── OS ──
+Thumbs.db
+Desktop.ini
